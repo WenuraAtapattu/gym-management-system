@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+    .theme-nav-link {
+        @apply px-7 py-5 
+    }
+
+    .theme-page-span {
+        @apply bg-neutral-100 min-h-screen
+    }
+
+    .theme-footer {
+        @apply bg-neutral-100 border border-t-1
+    }
+}
