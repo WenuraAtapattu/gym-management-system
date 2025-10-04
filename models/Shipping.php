@@ -10,7 +10,6 @@ class Shipping{
         global $conn;
         $result = $conn->query("SELECT * FROM shipping LIMIT $limit");
         return $result->fetch_all(MYSQLI_ASSOC);
-
     } 
 
     public static function find($id) {
@@ -21,10 +20,23 @@ class Shipping{
         return $stmt->get_result()->fetch_assoc();
     }
 
-    public static function create($track_code, $status, $street, $state, $city, $postal_code) {
+    public static function findByOrder($order_id) {
         global $conn;
-        $stmt = $conn->prepare("INSERT INTO shipping (track_code, status, street, state, city, postal_code) VALUES (?, ?, ?, ?, ? ,?)");
-        $stmt->bind_param("ssssss", $track_code, $status, $street, $state, $city, $postal_code);
+        $stmt = $conn->prepare("
+            SELECT s.* 
+            FROM shipping s 
+            JOIN orders o ON o.shipping_id = s.id 
+            WHERE o.id = ?
+        ");
+        $stmt->bind_param("i", $order_id);
+        $stmt->execute();
+        return $stmt->get_result()->fetch_assoc();
+    }
+
+    public static function create($tracking_number, $status, $street, $state, $city, $postal_code) {
+        global $conn;
+        $stmt = $conn->prepare("INSERT INTO shipping (tracking_number, status, street, state, city, postal_code) VALUES (?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("sissss", $tracking_number, $status, $street, $state, $city, $postal_code);
         $success = $stmt->execute();
         $stmt->close();
     
@@ -36,10 +48,10 @@ class Shipping{
         }
     }    
 
-    public static function update($id, $name) {
+    public static function update($id, $tracking_number, $status, $street, $state, $city, $postal_code) {
         global $conn;
-        $stmt = $conn->prepare("UPDATE shipping SET name = ? WHERE id = ?");
-        $stmt->bind_param("si", $name, $id);
+        $stmt = $conn->prepare("UPDATE shipping SET tracking_number = ?, status = ?, street = ?, state = ?, city = ?, postal_code = ? WHERE id = ?");
+        $stmt->bind_param("sissssi", $tracking_number, $status, $street, $state, $city, $postal_code, $id);
         return $stmt->execute();
     }
 

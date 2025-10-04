@@ -9,7 +9,7 @@
         <div class="my-10 font-bold italic text-4xl text-center">Administrator Login</div>
         <div class="w-full flex">
             
-            <form method="POST" action="/login" class="mx-auto bg-white/50 p-6 min-w-[300px] shadow-md w-[80vw] sm:w-[45vw] z-10 relative border-2 border">
+            <form method="POST" action="/auth/login" class="mx-auto bg-white/50 p-6 min-w-[300px] shadow-md w-[80vw] sm:w-[45vw] z-10 relative border-2 border">
                 <div class="flex flex-col gap-4">
                     <div class="flex flex-col font-bold text-xl">
                         <label for="email">Username or email address:</label>

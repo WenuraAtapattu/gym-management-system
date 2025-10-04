@@ -1,280 +1,167 @@
 <?php
+require_once '../config/database.php';
 require_once '../controllers/AuthController.php';
 require_once '../controllers/UserController.php';
 require_once '../controllers/ProductController.php';
-require_once '../controllers/DashboarController.php';
+require_once '../controllers/DashboardController.php';
 require_once '../controllers/OrderController.php';
+require_once '../controllers/AdminController.php';
 
-class Router
-{
-    private $url;
-    private const PUBLIC_ROUTES = ['/login', '/logout', '/register'];
+$request = $_SERVER['REQUEST_URI'];
+$method = $_SERVER['REQUEST_METHOD'];
 
-    public function __construct()
-    {
-        $this->url = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// Remove query string from request
+if (strpos($request, '?') !== false) {
+    $request = substr($request, 0, strpos($request, '?'));
+}
+
+// Admin routes
+if (strpos($request, '/admin') === 0 && $request !== '/admin-login') {
+    // Check admin authentication
+    if (!isset($_SESSION['user']) || $_SESSION['user']['user_type'] != 1) {
+        header('Location: /login');
+        exit;
     }
 
-    public function handleRequests()
-    {
-        // Public router
-        switch ($this->url) {
+    switch ($request) {
+        case '/admin/dashboard':
+            AdminController::showDashboard();
+            break;
 
-            case '/':
-                header('Location: /dashboard');
-                die;break;
+        case '/admin/products':
+            AdminController::showProducts();
+            break;
 
-            case '/about':
-                require_once '../views/about-us.php';
-                die;break;
+        case '/admin/products/create':
+            if ($method === 'POST') {
+                AdminController::createProduct();
+            }
+            break;
 
-            case '/contact':
-                require_once '../views/contact.php';
-                die;break;
+        case '/admin/products/update':
+            if ($method === 'POST') {
+                AdminController::updateProduct();
+            }
+            break;
 
-            case '/admin-login':
-                require_once '../views/admin-login.php';
-                die;break;
+        case '/admin/products/delete':
+            if ($method === 'POST') {
+                AdminController::deleteProduct();
+            }
+            break;
 
-            case '/login':
-                if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-                    AuthController::handleLogin();
-                } else {
-                    AuthController::showLogin();
-                }
-                die;break;
+        case '/admin/orders':
+            AdminController::showOrders();
+            break;
 
-            case '/register':
-                $_SESSION['message'] = "Sign-up was canceled due to an error... Please try again !";
-                AuthController::register();
-                die;break;
+        case '/admin/orders/update-status':
+            if ($method === 'POST') {
+                AdminController::updateOrderStatus();
+            }
+            break;
 
-            case '/dashboard':
-                DashboardController::view();
-                die;break;
-                
-            case '/products':
-                ProductController::listItems();
-                die;break;
+        case '/admin/users':
+            AdminController::showUsers();
+            break;
 
-            default:
-                if( isset($_SESSION['user']['id']) ){
-                    break;
-                }
-
-                http_response_code(404);
-                echo "404 Not Found";
-                die;
-        }
-
-        // Protected router
-        switch ($this->url) {
-            case '/':
-                if(!in_array($this->url, self::PUBLIC_ROUTES) && !isset($_SESSION['user']['id'])) {
-                    header('Location: /login');
-                    exit;
-                } else {
-                    header('Location: /dashboard');
-                }
-                break;
-            case '/logout':
-                AuthController::logout();
-                break;
-
-            case '/users':
-                UserController::listItems();
-                break;
-
-            case '/user-create':
-                UserController::createItemForm();
-                break;
-
-            case '/user/store':
-                UserController::saveNewItem();
-                break;
-
-            case '/user/edit':
-                UserController::editItemForm();
-                break;
-
-            case '/user/update':
-                UserController::updateItem();
-                break;
-
-            case '/user/delete':
-                UserController::deleteItem();
-                break;
-
-            case '/product-create':
-                ProductController::createItemForm();
-                break;
-
-            case '/product/store':
-                ProductController::saveNewItem();
-                break;
-
-            case '/product/edit':
-                ProductController::editItemForm();
-                break;
-
-            case '/product/update':
-                ProductController::updateItem();
-                break;
-
-            case '/product/delete':
-                ProductController::deleteItem();
-                break;
-
-            case '/order/save':
-                $order = OrderController::create($cartItems);
-                break;
-
-            case '/order-confirmation':
-                $id = $_GET['id'];
-                
-                // reload user session data
-                $user = User::find($_SESSION['user']['id']);
-                $_SESSION['user'] = [
-                    'id' => $user['id'], 
-                    'name' => $user['username'], 
-                    'email' => $user['email'], 
-                    'user_type' => $user['user_type'],
-                    'city' => $user['city'],
-                    'street' => $user['street'],
-                    'state' => $user['state'],
-                    'phone' => $user['phone'],
-                ];
-
-                $order_products = OrderItem::where($id);
-                require_once '../views/order_confirmation.php';
-                break;
-
-            case '/order/confirm':
-                OrderController::confirm();
-                
-                break;
-    
-            default:
-                http_response_code(404);
-                echo "404 Not Found";
-                break;
-        }
-
-        // Protect private routes
-        // if (!in_array($this->url, self::PUBLIC_ROUTES) && !isset($_SESSION['user']['id'])) {
-        //     header('Location: /login');
-        //     exit;
-        // }
-
-        // switch ($this->url) {
-        //     case '/':
-        //         if(!in_array($this->url, self::PUBLIC_ROUTES) && !isset($_SESSION['user']['id'])) {
-        //             header('Location: /login');
-        //             exit;
-        //         } else {
-        //             require_once '../views/dashboard.php';
-        //         }
-        //         break;
-        //     case '/login':
-        //         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        //             AuthController::handleLogin();
-        //         } else {
-        //             AuthController::showLogin();
-        //         }
-        //         break;
-        //     case '/register':
-        //             $_SESSION['message'] = "Sign-up was canceled due to an error... Please try again !";
-        //             AuthController::register();
-        //         break;
-        //     case '/logout':
-        //         AuthController::logout();
-        //         break;
-
-        //     case '/dashboard':
-        //         DashboardController::view();
-        //         break;
-
-        //     case '/users':
-        //         UserController::listItems();
-        //         break;
-
-        //     case '/user-create':
-        //         UserController::createItemForm();
-        //         break;
-
-        //     case '/user/store':
-        //         UserController::saveNewItem();
-        //         break;
-
-        //     case '/user/edit':
-        //         UserController::editItemForm();
-        //         break;
-
-        //     case '/user/update':
-        //         UserController::updateItem();
-        //         break;
-
-        //     case '/user/delete':
-        //         UserController::deleteItem();
-        //         break;
-    
-        //     case '/products':
-        //         ProductController::listItems();
-        //         break;
-
-        //     case '/product-create':
-        //         ProductController::createItemForm();
-        //         break;
-
-        //     case '/product/store':
-        //         ProductController::saveNewItem();
-        //         break;
-
-        //     case '/product/edit':
-        //         ProductController::editItemForm();
-        //         break;
-
-        //     case '/product/update':
-        //         ProductController::updateItem();
-        //         break;
-
-        //     case '/product/delete':
-        //         ProductController::deleteItem();
-        //         break;
-
-        //     case '/order/save':
-        //             $order = OrderController::create($cartItems);
-        //         break;
-
-        //     case '/order-confirmation':
-        //         $id = $_GET['id'];
-                
-        //         // reload user session data
-        //         $user = User::find($_SESSION['user']['id']);
-        //         $_SESSION['user'] = [
-        //             'id' => $user['id'], 
-        //             'name' => $user['username'], 
-        //             'email' => $user['email'], 
-        //             'user_type' => $user['user_type'],
-        //             'city' => $user['city'],
-        //             'street' => $user['street'],
-        //             'state' => $user['state'],
-        //             'phone' => $user['phone'],
-        //         ];
-
-        //         $order_products = OrderItem::where($id);
-        //         require_once '../views/order_confirmation.php';
-        //         break;
-
-        //     case '/order/confirm':
-        //         OrderController::confirm();
-                
-        //         break;
-    
-        //     default:
-        //         http_response_code(404);
-        //         echo "404 Not Found";
-        //         break;
-        // }
+        default:
+            header('Location: /admin/dashboard');
+            break;
     }
+    exit;
+}
+
+// Regular routes
+switch ($request) {
+    case '/':
+        header('Location: /dashboard');
+        break;
+
+    case '/login':
+        AuthController::showLogin();
+        break;
+
+    case '/admin-login':
+        require_once '../views/admin-login.php';
+        break;
+
+    case '/auth/login':
+        if ($method === 'POST') {
+            AuthController::handleLogin();
+        }
+        break;
+
+    case '/auth/logout':
+        AuthController::logout();
+        break;
+
+    case '/auth/register':
+        if ($method === 'POST') {
+            AuthController::register();
+        }
+        break;
+
+    case '/dashboard':
+        DashboardController::view();
+        break;
+
+    case '/orders':
+        OrderController::listItems();
+        break;
+
+    case '/orders/view':
+        OrderController::viewOrder();
+        break;
+
+    case '/orders/update-status':
+        if ($method === 'POST') {
+            OrderController::updateStatus();
+        }
+        break;
+
+    case '/users':
+        UserController::listItems();
+        break;
+
+    case '/users/create':
+        UserController::createItemForm();
+        break;
+
+    case '/users/save':
+        if ($method === 'POST') {
+            UserController::saveNewItem();
+        }
+        break;
+
+    case '/users/edit':
+        UserController::editItemForm();
+        break;
+
+    case '/users/update':
+        if ($method === 'POST') {
+            UserController::updateItem();
+        }
+        break;
+
+    case '/users/delete':
+        if ($method === 'POST') {
+            UserController::deleteItem();
+        }
+        break;
+
+    case '/about':
+        require_once '../views/about-us.php';
+        break;
+
+    case '/contact':
+        require_once '../views/contact.php';
+        break;
+
+    case '/register':
+        require_once '../views/register.php';
+        break;
+
+    default:
+        header('Location: /dashboard');
+        break;
 }

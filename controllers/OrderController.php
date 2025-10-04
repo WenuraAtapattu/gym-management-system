@@ -2,12 +2,12 @@
 require_once '../models/Order.php';
 require_once '../models/Shipping.php';
 require_once '../models/OrderItem.php';
-require_once '../models/Payement.php';
+require_once '../models/Payment.php';
 
 class OrderController {
     public static function listItems() {
         $items = Order::all();
-        require_once '../views/products.php';
+        require_once '../views/orders.php';
     }
     
     public static function create() {
@@ -60,12 +60,50 @@ class OrderController {
         $user_postal = $_POST['user-postal'];
         $id = $_POST['id'];
 
-// print_r([$mobile_number, $user_city, $user_state, $user_street, $_SESSION['user']['id']]);die;
         $shipment = Shipping::create(bin2hex(random_bytes(4)), true, $user_street, $user_state, $user_city, $user_postal);
         User::edit($mobile_number, $user_city, $user_state, $user_street);
-        Payement::create($payment_method, true, $id, $payment_amount, date("Y-m-d H:i:s"));
+        Payment::create($payment_method, true, $id, $payment_amount, date("Y-m-d H:i:s"));
         Order::update($id, 1, $shipment);
         $_SESSION['purchase'] = 'Order Placed Successfully!!';
         header('Location: /dashboard');
+    }
+
+    public static function viewOrder() {
+        if (!isset($_GET['id'])) {
+            header('Location: /orders');
+            return;
+        }
+
+        $id = $_GET['id'];
+        $order = Order::find($id);
+        
+        if (!$order) {
+            header('Location: /orders');
+            return;
+        }
+
+        $orderItems = OrderItem::findByOrder($id);
+        $shipping = Shipping::findByOrder($id);
+        $payment = Payment::findByOrder($id);
+
+        require_once '../views/order_view.php';
+    }
+
+    public static function updateStatus() {
+        if (!isset($_POST['id']) || !isset($_POST['status'])) {
+            header('Location: /orders');
+            return;
+        }
+
+        $id = $_POST['id'];
+        $status = $_POST['status'];
+
+        if (Order::updateStatus($id, $status)) {
+            $_SESSION['success'] = 'Order status updated successfully';
+        } else {
+            $_SESSION['error'] = 'Failed to update order status';
+        }
+
+        header('Location: /orders');
     }
 }

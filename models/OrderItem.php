@@ -21,7 +21,7 @@ class OrderItem {
         return $stmt->get_result()->fetch_assoc();
     }
 
-    public static function where($order_id){
+    public static function findByOrder($order_id){
         global $conn;
 
         $stmt = $conn->prepare("

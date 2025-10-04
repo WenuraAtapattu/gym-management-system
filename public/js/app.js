@@ -35,15 +35,16 @@ document.addEventListener("DOMContentLoaded", function () {
 });
 
 function show_user_popup() {
-    const item = document.getElementById("user_popup");
-    const isHidden = item.classList.contains('hidden');
+    console.log('show_user_popup called');
+    const userPopup = document.getElementById('user_popup');
+    const isHidden = userPopup.classList.contains('hidden');
 
     if (isHidden) {
-        item.classList.remove('hidden');
-        item.classList.add('block');
+        userPopup.classList.remove('hidden');
+        userPopup.classList.add('block');
     } else {
-        item.classList.remove('block');
-        item.classList.add('hidden');
+        userPopup.classList.remove('block');
+        userPopup.classList.add('hidden');
     }
 }
 

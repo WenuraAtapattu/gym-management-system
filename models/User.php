@@ -1,27 +1,33 @@
 <?php
+require_once '../config/database.php';
+
 class User {
+    private static function getConnection() {
+        $db = new Database();
+        return $db->getConnection();
+    }
+
     public static function login($email, $password, bool $is_elevated = false) {
-        global $conn;
+        $conn = self::getConnection();
 
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
 
         $user_type_clause = $is_elevated ? " user_type = 1 " : " user_type = 0 ";
-
-        $stmt = $conn->prepare("SELECT * FROM users WHERE $user_type_clause AND (email = ? OR username = ?) LIMIT 1");
+        $sql = "SELECT * FROM users WHERE $user_type_clause AND (email = :email OR username = :username) LIMIT 1";
+        
+        $stmt = $conn->prepare($sql);
         if (!$stmt) {
             return false;
         }
 
-        // print_r("SELECT * FROM users WHERE $user_type_clause (email = ? OR username = ?) LIMIT 1");die;
+        $stmt->execute([
+            ':email' => $email,
+            ':username' => $email
+        ]);
         
-        $stmt->bind_param("ss", $email, $email);
-        $stmt->execute();
-        $result = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
-
-        // print_r($result);die;
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($result && password_verify($password, $result['password'])) {
             $_SESSION['user'] = [
@@ -34,36 +40,33 @@ class User {
                 'state' => $result['state'],
                 'phone' => $result['phone'],
             ];
-            return true;
+            return $_SESSION['user'];
         }
 
         return false;
     }
 
     public static function register($email) {
-        global $conn;
+        $conn = self::getConnection();
     
         if (session_status() === PHP_SESSION_NONE) {
             session_start();
         }
     
         // Check if email already exists
-        $stmt = $conn->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+        $stmt = $conn->prepare("SELECT id FROM users WHERE email = :email LIMIT 1");
         if (!$stmt) {
             $_SESSION['message'] = "Failed to prepare check statement.";
             return false;
         }
     
-        $stmt->bind_param("s", $email);
-        $stmt->execute();
-        $stmt->store_result();
+        $stmt->execute([':email' => $email]);
+        $exists = $stmt->fetch(PDO::FETCH_ASSOC);
     
-        if ($stmt->num_rows > 0) {
+        if ($exists) {
             $_SESSION['message'] = "Email already exists.";
-            $stmt->close();
             return false;
         }
-        $stmt->close();
     
         // Proceed with registration
         $parts = explode('@', $email);
@@ -71,22 +74,21 @@ class User {
         $password = bin2hex(random_bytes(4));
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
     
-        if (!$conn) {
-            die("Connection failed: " . mysqli_connect_error());
-        }
-    
-        $stmt = $conn->prepare("INSERT INTO `users`(`email`, `username`, `password`) VALUES (?, ?, ?)");
+        $stmt = $conn->prepare("INSERT INTO `users`(`email`, `username`, `password`) VALUES (:email, :username, :password)");
         if (!$stmt) {
-            die("Error preparing statement: " . $conn->error);
+            $_SESSION['message'] = "Failed to prepare insert statement.";
+            return false;
         }
     
-        $stmt->bind_param('sss', $email, $username, $hashedPassword);
-        $success = $stmt->execute();
-        $stmt->close();
+        $success = $stmt->execute([
+            ':email' => $email,
+            ':username' => $username,
+            ':password' => $hashedPassword
+        ]);
     
         if ($success) {
             $_SESSION['user'] = [
-                'id' => $conn->insert_id,
+                'id' => $conn->lastInsertId(),
                 'name' => $username,
                 'email' => $email
             ];
@@ -99,63 +101,81 @@ class User {
     
         return false;
     }    
+
     public static function edit($mobile, $city, $state, $street) {
-        global $conn;
-        $stmt = $conn->prepare("UPDATE `users` SET `phone`= ?,`street`= ?,`state`= ?,`city`= ? WHERE `id` = ?");
-        $stmt->bind_param("ssssi", $mobile, $city, $state, $street, $_SESSION['user']['id']);
-        return $stmt->execute();
+        $conn = self::getConnection();
+        $stmt = $conn->prepare("UPDATE `users` SET `phone`= :phone, `street`= :street, `state`= :state, `city`= :city WHERE `id` = :id");
+        return $stmt->execute([
+            ':phone' => $mobile,
+            ':street' => $street,
+            ':state' => $state,
+            ':city' => $city,
+            ':id' => $_SESSION['user']['id']
+        ]);
     }
 
     // General CRUD functions
-
     public static function all() {
-        global $conn;
-        $result = $conn->query("SELECT * FROM users");
-        return $result->fetch_all(MYSQLI_ASSOC);
+        $conn = self::getConnection();
+        $stmt = $conn->query("SELECT * FROM users");
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    public static function limit($limit){
-        global $conn;
-        $result = $conn->query("SELECT * FROM users LIMIT $limit");
-        return $result->fetch_all(MYSQLI_ASSOC);
-
-    } 
+    public static function limit($limit) {
+        $conn = self::getConnection();
+        $stmt = $conn->prepare("SELECT * FROM users LIMIT :limit");
+        $stmt->execute([':limit' => $limit]);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
 
     public static function find($id) {
-        global $conn;
-        $stmt = $conn->prepare("SELECT * FROM users WHERE id = ?");
-        $stmt->bind_param("i", $id);
-        $stmt->execute();
-        return $stmt->get_result()->fetch_assoc();
+        $conn = self::getConnection();
+        $stmt = $conn->prepare("SELECT * FROM users WHERE id = :id");
+        $stmt->execute([':id' => $id]);
+        return $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
-    public static function create($name, $brand, $price, $imagePath) {
-        global $conn;
-        $stmt = $conn->prepare("INSERT INTO users (name, brand, price, image) VALUES (?, ?, ?, ?)");
-        $stmt->bind_param("ssds", $name, $brand, $price, $imagePath);
-        return $stmt->execute();
-    }    
-
     public static function update($id, $Name, $Email, $Type, $Phone, $Street, $City, $State, $hashedPassword = null) {
-        global $conn;
-
-        if(isset($hashedPassword)){
-            
-            $stmt = $conn->prepare("UPDATE users SET username = ?, email = ?, user_type = ?, phone = ?, street = ?, city = ?, state = ?, password = ? WHERE id = ?");
-            $stmt->bind_param("ssisssssi", $Name, $Email, $Type, $Phone, $Street, $City, $State, $hashedPassword, $id);
-            
+        $conn = self::getConnection();
+        
+        if(isset($hashedPassword)) {
+            $sql = "UPDATE users SET username = :username, email = :email, user_type = :type, 
+                    phone = :phone, street = :street, city = :city, state = :state, 
+                    password = :password WHERE id = :id";
+            $params = [
+                ':username' => $Name,
+                ':email' => $Email,
+                ':type' => $Type,
+                ':phone' => $Phone,
+                ':street' => $Street,
+                ':city' => $City,
+                ':state' => $State,
+                ':password' => $hashedPassword,
+                ':id' => $id
+            ];
         } else {
-
-            $stmt = $conn->prepare("UPDATE users SET username = ?, email = ?, user_type = ?, phone = ?, street = ?, city = ?, state = ? WHERE id = ?");
-            $stmt->bind_param("ssissssi", $Name, $Email, $Type, $Phone, $Street, $City, $State, $id);
+            $sql = "UPDATE users SET username = :username, email = :email, user_type = :type, 
+                    phone = :phone, street = :street, city = :city, state = :state 
+                    WHERE id = :id";
+            $params = [
+                ':username' => $Name,
+                ':email' => $Email,
+                ':type' => $Type,
+                ':phone' => $Phone,
+                ':street' => $Street,
+                ':city' => $City,
+                ':state' => $State,
+                ':id' => $id
+            ];
         }
-        return $stmt->execute();
+        
+        $stmt = $conn->prepare($sql);
+        return $stmt->execute($params);
     }
 
     public static function delete($id) {
-        global $conn;
-        $stmt = $conn->prepare("DELETE FROM users WHERE id = ?");
-        $stmt->bind_param("i", $id);
-        return $stmt->execute();
+        $conn = self::getConnection();
+        $stmt = $conn->prepare("DELETE FROM users WHERE id = :id");
+        return $stmt->execute([':id' => $id]);
     }
 }

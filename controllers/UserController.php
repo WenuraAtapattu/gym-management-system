@@ -13,28 +13,27 @@ class UserController {
     
     public static function saveNewItem() {
         $name = $_POST['name'];
-        $brand = $_POST['brand'];
-        $price = $_POST['price'];
-    
-        // Handle image upload
-        $imagePath = null;
-        if (isset($_FILES['image']) && $_FILES['image']['error'] === UPLOAD_ERR_OK) {
-            $imageName = basename($_FILES['image']['name']);
-            $targetDir = __DIR__ . "/../public/uploads/";
-            if (!is_dir($targetDir)) {
-                mkdir($targetDir, 0755, true);
-            }
-            $targetFile = $targetDir . $imageName;
-    
-            if (move_uploaded_file($_FILES['image']['tmp_name'], $targetFile)) {
-                $imagePath = "/uploads/" . $imageName;
-            }
-        }
-    
-        User::create($name, $brand, $price, $imagePath);
+        $email = $_POST['email'];
+        $password = password_hash($_POST['password'], PASSWORD_DEFAULT);
+        $type = $_POST['type'] ?? 'customer';
+        $phone = $_POST['phone'] ?? null;
+        $street = $_POST['street'] ?? null;
+        $city = $_POST['city'] ?? null;
+        $state = $_POST['state'] ?? null;
+
+        User::create(
+            $name,
+            $email,
+            $password,
+            $type,
+            $phone,
+            $street,
+            $city,
+            $state
+        );
+        
         header('Location: /users');
     }
-    
     
     public static function editItemForm() {
         $id = $_GET['id'];

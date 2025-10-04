@@ -13,6 +13,14 @@ unset($_SESSION['purchase']);
 if (!isset($_SESSION['user'])) {
     $_SESSION['user'] = array();
 }
+
+// Initialize user session data with default values if not set
+if (isset($_SESSION['user']) && !isset($_SESSION['user']['name'])) {
+    $_SESSION['user']['name'] = '';
+}
+if (isset($_SESSION['user']) && !isset($_SESSION['user']['email'])) {
+    $_SESSION['user']['email'] = '';
+}
 ?>
 
 <!DOCTYPE html>
@@ -82,7 +90,7 @@ if (!isset($_SESSION['user'])) {
             </div>
 
                 <!-- a pop-up Cart -->
-                <div id="user_popup" class="hidden top-25 right-5 border absolute bg-gray-200 h-120 w-90 p-3 rounded-md flex-col justify-between">
+                <div id="user_popup" class="hidden absolute right-0 top-[100px] border bg-gray-200 h-120 w-90 p-3 rounded-md flex-col justify-between z-50 shadow-lg">
                     <div class="relative">                   
                         <!-- close button -->
                         <div onclick="show_user_popup()" class="absolute z-50 right-0 top-0 pt-2 pe-2 h-8 w-8 hover:scale-105">
@@ -111,15 +119,15 @@ if (!isset($_SESSION['user'])) {
                             <!-- name and email -->
                             <div class="flex flex-col">
                                 <span>
-                                    <?php echo $_SESSION['user']['name'] ?>
+                                    <?php echo isset($_SESSION['user']['name']) ? htmlspecialchars($_SESSION['user']['name']) : ''; ?>
                                 </span>
                                 <span>
-                                    <?php echo $_SESSION['user']['email'] ?>
+                                    <?php echo isset($_SESSION['user']['email']) ? htmlspecialchars($_SESSION['user']['email']) : ''; ?>
                                 </span>
                             </div>
                             <!-- logout button -->
                             <div class="flex justify-end">
-                                <a href="/logout" class="bg-red-300 rounded-md border w-25 p-1 m-1 flex justify-center ms-4">Logout</a href="">
+                                <a href="/auth/logout" class="bg-red-300 rounded-md border w-25 p-1 m-1 flex justify-center ms-4">Logout</a>
                             </div>
                         </div>
 
